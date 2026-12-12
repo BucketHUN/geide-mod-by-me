@@ -1,0 +1,35 @@
+{
+	"geode": "4.6.0",
+	"gd": {
+		"win": "2.2074"
+	},
+	"id": "yourname.frame-window-counter",
+	"name": "Frame Window Counter",
+	"version": "v1.0.0",
+	"developer": "yourname",
+	"description": "Shows how many of your clicks fell into each frame-gap window (1, 2, 3, 4, 5-6, 7-8, 9-10).",
+	"settings": {
+		"reset-on-death": {
+			"type": "bool",
+			"name": "Reset on Death / Restart",
+			"description": "Clear the counters every attempt.",
+			"default": true
+		},
+		"scale": {
+			"type": "float",
+			"name": "Scale",
+			"default": 0.4,
+			"min": 0.2,
+			"max": 1.0,
+			"control": { "slider": true }
+		},
+		"opacity": {
+			"type": "int",
+			"name": "Opacity",
+			"default": 255,
+			"min": 20,
+			"max": 255,
+			"control": { "slider": true }
+		}
+	}
+}
