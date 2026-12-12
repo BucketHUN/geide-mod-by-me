@@ -79,8 +79,8 @@ class $modify(FWCBaseLayer, GJBaseGameLayer) {
 
 // ---- Kijelző ----
 class $modify(FWCPlayLayer, PlayLayer) {
-    bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
-        if (!PlayLayer::init(level, useReplay, dontCreateObjects)) return false;
+    bool init(GJGameLevel* level, bool dontCreateObjects) {
+        if (!PlayLayer::init(level, dontCreateObjects)) return false;
 
         g = State{};
         float scale = static_cast<float>(Mod::get()->getSettingValue<double>("scale"));
