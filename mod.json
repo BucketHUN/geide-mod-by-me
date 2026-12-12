@@ -9,6 +9,18 @@
 	"developer": "blintoos",
 	"description": "Shows how many of your clicks fell into each frame-gap window (1, 2, 3, 4, 5-6, 7-8, 9-10).",
 	"settings": {
+		"sound": {
+			"type": "bool",
+			"name": "Sound",
+			"description": "Play a beep every time a click is counted.",
+			"default": true
+		},
+		"markers": {
+			"type": "bool",
+			"name": "Click markers",
+			"description": "Show a colored ring with the frame gap at the bottom of the screen on every counted click.",
+			"default": true
+		},
 		"side": {
 			"type": "string",
 			"name": "Side",
