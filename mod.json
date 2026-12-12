@@ -18,15 +18,26 @@
 		"markers": {
 			"type": "bool",
 			"name": "Click markers",
-			"description": "Show a colored ring with the frame gap at the bottom of the screen on every counted click.",
+			"description": "Show a ring with the frame gap on the level where you clicked.",
 			"default": true
+		},
+		"fps": {
+			"type": "int",
+			"name": "Frame rate (FPS)",
+			"description": "The click gaps are measured in frames of this frame rate (60 = one frame is 1/60 s).",
+			"default": 60,
+			"min": 30,
+			"max": 360
 		},
 		"side": {
 			"type": "string",
 			"name": "Side",
 			"description": "Which side of the screen the counter is shown on.",
 			"default": "Left",
-			"one-of": ["Left", "Right"]
+			"one-of": [
+				"Left",
+				"Right"
+			]
 		},
 		"reset-on-death": {
 			"type": "bool",
@@ -37,10 +48,12 @@
 		"scale": {
 			"type": "float",
 			"name": "Scale",
-			"default": 0.4,
+			"default": 0.5,
 			"min": 0.2,
 			"max": 1.0,
-			"control": { "slider": true }
+			"control": {
+				"slider": true
+			}
 		},
 		"opacity": {
 			"type": "int",
@@ -48,7 +61,9 @@
 			"default": 255,
 			"min": 20,
 			"max": 255,
-			"control": { "slider": true }
+			"control": {
+				"slider": true
+			}
 		}
 	}
 }
