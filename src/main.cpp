@@ -85,6 +85,7 @@ class $modify(FWCPlayLayer, PlayLayer) {
         g = State{};
         float scale = static_cast<float>(Mod::get()->getSettingValue<double>("scale"));
         auto opacity = static_cast<GLubyte>(Mod::get()->getSettingValue<int64_t>("opacity"));
+        std::string side = Mod::get()->getSettingValue<std::string>("side");
 
         auto root = CCNode::create();
         root->setID("frame-window-counter"_spr);
@@ -115,7 +116,9 @@ class $modify(FWCPlayLayer, PlayLayer) {
             g.countLabels[i] = cnt;
         }
 
-        root->setPosition({6.f, winSize.height / 2.f});
+        float totalWidth = colX + 45.f * scale;
+        float x = (side == "Right") ? (winSize.width - totalWidth - 6.f) : 6.f;
+        root->setPosition({x, winSize.height / 2.f});
         m_uiLayer->addChild(root, 100);
         g.root = root;
         return true;
