@@ -1,51 +1,51 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/PlayLayer.hpp>
-#include <Geode/modify/GJBaseGameLayer.hpp>
+#include <Geode/modify/PlayerObject.hpp>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <string>
 
 using namespace geode::prelude;
 
-// ---- Ablakok: a két kattintás közti frame-távolság szerint ----
+// ---- Ablakok: a két kattintás közti távolság frame-ekben ----
 struct Window {
     const char* name;
-    int lo, hi;
+    double lo, hi; // lo <= gap < hi
     ccColor3B color;
 };
 
 // fentről lefelé, mint a képen
-static const std::array<Window, 7> WINDOWS = {{
-    {"9-10:", 9, 10, {180, 120, 255}}, // lila
-    {"7-8:",  7,  8, { 70, 150, 255}}, // kék
-    {"5-6:",  5,  6, { 90, 255,  90}}, // zöld
-    {"4:",    4,  4, {255, 255, 255}}, // fehér
-    {"3:",    3,  3, {255, 235,  50}}, // sárga
-    {"2:",    2,  2, {255, 140,  40}}, // narancs
-    {"1:",    1,  1, {255,  60,  60}}, // piros
+static const std::array<Window, 9> WINDOWS = {{
+    {"10+:",  10.0, 1e9, {255, 255, 255}}, // fehér
+    {"8-10:",  8.0, 10.0, {180, 120, 255}}, // lila
+    {"6-8:",   6.0,  8.0, { 70, 150, 255}}, // kék
+    {"5-6:",   5.0,  6.0, { 90, 255,  90}}, // zöld
+    {"4-5:",   4.0,  5.0, {170, 255, 120}}, // világoszöld
+    {"3-4:",   3.0,  4.0, {255, 235,  50}}, // sárga
+    {"2-3:",   2.0,  3.0, {255, 170,  40}}, // narancs
+    {"1-2:",   1.0,  2.0, {255, 110,  40}}, // sötétnarancs
+    {"0-1:",   0.0,  1.0, {255,  60,  60}}, // piros
 }};
 
+static double nowSec() {
+    return std::chrono::duration<double>(
+        std::chrono::steady_clock::now().time_since_epoch()
+    ).count();
+}
+
 struct State {
-    std::array<int, 7> counts{};
-    std::array<CCLabelBMFont*, 7> countLabels{};
+    std::array<int, 9> counts{};
+    std::array<CCLabelBMFont*, 9> countLabels{};
 
-    // kattintás-jelzők a pálya alján (0 = bal / 1. játékos, 1 = jobb / 2. játékos)
-    std::array<CCNode*, 2> slots{};
-    std::array<CCDrawNode*, 2> rings{};
-    std::array<CCLabelBMFont*, 2> gapLabels{};
-    float ringRadius = 14.f;
-
-    CCNode* root = nullptr;
-    int frame = 0;
-    std::array<int, 2> lastClick{{-1, -1}};
+    CCNode* root = nullptr;        // a lista a képernyőn
+    CCNode* markerLayer = nullptr; // a körök a pályán
+    double lastClick = -1.0;       // utolsó kattintás ideje (mp), -1 = nincs
 
     void clear() {
         counts.fill(0);
-        frame = 0;
-        lastClick = {{-1, -1}};
-        for (auto* s : slots) {
-            if (s) s->setVisible(false);
-        }
+        lastClick = -1.0;
+        if (markerLayer) markerLayer->removeAllChildren();
         refresh();
     }
 
@@ -57,71 +57,87 @@ struct State {
         }
     }
 
-    void showMarker(int side, const Window& w, int gap) {
-        if (!slots[side] || !rings[side] || !gapLabels[side]) return;
+    // kör + szám a pályán, a kattintás helyén
+    void addMarker(CCPoint pos, const Window& w, double gap) {
+        if (!markerLayer) return;
+
+        auto node = CCNode::create();
+        node->setPosition(pos);
 
         constexpr int SEG = 32;
+        constexpr float R = 11.f;
         CCPoint pts[SEG];
         for (int i = 0; i < SEG; i++) {
             float a = static_cast<float>(i) * 2.f * 3.14159265f / SEG;
-            pts[i] = ccp(std::cos(a) * ringRadius, std::sin(a) * ringRadius);
+            pts[i] = ccp(std::cos(a) * R, std::sin(a) * R);
         }
-        ccColor4F border = ccc4f(w.color.r / 255.f, w.color.g / 255.f, w.color.b / 255.f, 1.f);
-        ccColor4F fill = ccc4f(0.f, 0.f, 0.f, 0.f);
+        auto ring = CCDrawNode::create();
+        ring->drawPolygon(
+            pts, SEG,
+            ccc4f(0.f, 0.f, 0.f, 0.f), 1.5f,
+            ccc4f(w.color.r / 255.f, w.color.g / 255.f, w.color.b / 255.f, 1.f)
+        );
+        node->addChild(ring);
 
-        rings[side]->clear();
-        rings[side]->drawPolygon(pts, SEG, fill, 1.5f, border);
+        std::string text = (gap >= 10.0)
+            ? std::to_string(static_cast<int>(std::lround(gap)))
+            : fmt::format("{:.2f}", gap);
+        auto lbl = CCLabelBMFont::create(text.c_str(), "bigFont.fnt");
+        lbl->setScale(0.35f);
+        lbl->setColor(w.color);
+        lbl->setPosition({0.f, R + 11.f});
+        node->addChild(lbl);
 
-        gapLabels[side]->setString(std::to_string(gap).c_str());
-        gapLabels[side]->setColor(w.color);
+        markerLayer->addChild(node);
 
-        slots[side]->stopAllActions();
-        slots[side]->setVisible(true);
-        slots[side]->runAction(CCSequence::create(
-            CCDelayTime::create(0.6f),
-            CCHide::create(),
-            nullptr
-        ));
+        // ne gyűljön fel végtelen sok kör
+        while (markerLayer->getChildrenCount() > 80) {
+            auto first = static_cast<CCNode*>(markerLayer->getChildren()->objectAtIndex(0));
+            markerLayer->removeChild(first);
+        }
     }
 };
 
 static State g;
 
-// ---- Kattintás + frame számolás ----
-class $modify(FWCBaseLayer, GJBaseGameLayer) {
-    // Megjelenített (renderelt) frame-ek számolása, nem fizikai lépéseké.
-    void update(float dt) {
-        if (typeinfo_cast<PlayLayer*>(this)) {
-            g.frame++;
-        }
-        GJBaseGameLayer::update(dt);
-    }
+// ---- Kattintás figyelése ----
+class $modify(FWCPlayer, PlayerObject) {
+    bool pushButton(PlayerButton button) {
+        bool ret = PlayerObject::pushButton(button);
 
-    void handleButton(bool down, int button, bool isPlayer1) {
-        GJBaseGameLayer::handleButton(down, button, isPlayer1);
-        if (!down || button != 1 || !g.root) return;
-        if (!typeinfo_cast<PlayLayer*>(this)) return;
+        if (button != PlayerButton::Jump || !g.root) return ret;
+        auto pl = PlayLayer::get();
+        if (!pl || this != pl->m_player1) return ret;
 
-        int side = isPlayer1 ? 0 : 1;
+        double now = nowSec();
+        if (g.lastClick >= 0.0) {
+            double fps = static_cast<double>(Mod::get()->getSettingValue<int64_t>("fps"));
+            double gap = (now - g.lastClick) * fps;
 
-        if (g.lastClick[side] >= 0) {
-            int gap = g.frame - g.lastClick[side];
             for (size_t i = 0; i < WINDOWS.size(); i++) {
-                if (gap >= WINDOWS[i].lo && gap <= WINDOWS[i].hi) {
+                if (gap >= WINDOWS[i].lo && gap < WINDOWS[i].hi) {
                     g.counts[i]++;
                     g.refresh();
 
-                    if (Mod::get()->getSettingValue<bool>("markers")) {
-                        g.showMarker(side, WINDOWS[i], gap);
+                    if (Mod::get()->getSettingValue<bool>("markers") && pl->m_objectLayer) {
+                        CCPoint p = this->getPosition();
+                        if (auto par = this->getParent()) {
+                            p = pl->m_objectLayer->convertToNodeSpace(
+                                par->convertToWorldSpace(this->getPosition())
+                            );
+                        }
+                        g.addMarker(p, WINDOWS[i], gap);
                     }
-                    if (Mod::get()->getSettingValue<bool>("sound")) {
+                    // csak a gyors kattintásoknál (10 frame alatt) szól a hang
+                    if (gap < 10.0 && Mod::get()->getSettingValue<bool>("sound")) {
                         FMODAudioEngine::sharedEngine()->playEffect("counter003.ogg");
                     }
                     break;
                 }
             }
         }
-        g.lastClick[side] = g.frame;
+        g.lastClick = now;
+        return ret;
     }
 };
 
@@ -137,14 +153,13 @@ class $modify(FWCPlayLayer, PlayLayer) {
 
         auto root = CCNode::create();
         root->setID("frame-window-counter"_spr);
-        root->setAnchorPoint({0.f, 0.5f});
 
         auto winSize = CCDirector::get()->getWinSize();
-        float rowH = 32.f * scale;   // sorköz
-        float colX = 175.f * scale;  // számok oszlopa
+        float rowH = 60.f * scale;   // sorköz
+        float colX = 150.f * scale;  // számok oszlopa
 
         for (size_t i = 0; i < WINDOWS.size(); i++) {
-            float y = (WINDOWS.size() - 1 - i) * rowH;
+            float y = -static_cast<float>(i) * rowH; // fentről lefelé
 
             auto name = CCLabelBMFont::create(WINDOWS[i].name, "bigFont.fnt");
             name->setScale(scale);
@@ -164,33 +179,17 @@ class $modify(FWCPlayLayer, PlayLayer) {
             g.countLabels[i] = cnt;
         }
 
-        float totalWidth = colX + 45.f * scale;
+        float totalWidth = colX + 60.f * scale;
         float x = (side == "Right") ? (winSize.width - totalWidth - 6.f) : 6.f;
-        root->setPosition({x, winSize.height / 2.f});
+        root->setPosition({x, winSize.height - 22.f});
         m_uiLayer->addChild(root, 100);
         g.root = root;
 
-        // kattintás-jelzők: kör + szám a pálya alsó sarkaiban
-        float u = scale / 0.4f;
-        g.ringRadius = 14.f * u;
-        for (int s = 0; s < 2; s++) {
-            auto slot = CCNode::create();
-            float sx = (s == 0) ? (30.f * u) : (winSize.width - 30.f * u);
-            slot->setPosition({sx, 30.f * u});
-            slot->setVisible(false);
-
-            auto ring = CCDrawNode::create();
-            slot->addChild(ring);
-
-            auto lbl = CCLabelBMFont::create("1", "bigFont.fnt");
-            lbl->setScale(scale);
-            lbl->setPosition({0.f, g.ringRadius + 12.f * u});
-            slot->addChild(lbl);
-
-            m_uiLayer->addChild(slot, 100);
-            g.slots[s] = slot;
-            g.rings[s] = ring;
-            g.gapLabels[s] = lbl;
+        // a körök a pályán (a világ koordinátáiban mozognak a pályával)
+        if (m_objectLayer) {
+            auto layer = CCNode::create();
+            m_objectLayer->addChild(layer, 1000);
+            g.markerLayer = layer;
         }
         return true;
     }
@@ -200,16 +199,14 @@ class $modify(FWCPlayLayer, PlayLayer) {
         if (Mod::get()->getSettingValue<bool>("reset-on-death")) {
             g.clear();
         } else {
-            g.lastClick = {{-1, -1}};
+            g.lastClick = -1.0;
         }
     }
 
     void onQuit() {
         g.root = nullptr;
+        g.markerLayer = nullptr;
         g.countLabels.fill(nullptr);
-        g.slots.fill(nullptr);
-        g.rings.fill(nullptr);
-        g.gapLabels.fill(nullptr);
         PlayLayer::onQuit();
     }
 };
