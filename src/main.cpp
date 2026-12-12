@@ -2,6 +2,7 @@
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <array>
+#include <string>
 
 using namespace geode::prelude;
 
@@ -36,6 +37,7 @@ struct State {
         lastClick = -1;
         refresh();
     }
+
     void refresh() {
         for (size_t i = 0; i < countLabels.size(); i++) {
             if (countLabels[i]) {
@@ -44,13 +46,16 @@ struct State {
         }
     }
 };
+
 static State g;
 
 // ---- Kattintás + frame számolás ----
 class $modify(FWCBaseLayer, GJBaseGameLayer) {
-    void processCommands(float dt) {
-        GJBaseGameLayer::processCommands(dt);
-        if (typeinfo_cast<PlayLayer*>(this)) g.frame++;
+    void processCommands(float dt, bool isHalfTick, bool isLastTick) {
+        GJBaseGameLayer::processCommands(dt, isHalfTick, isLastTick);
+        if (!isHalfTick && typeinfo_cast<PlayLayer*>(this)) {
+            g.frame++;
+        }
     }
 
     void handleButton(bool down, int button, bool isPlayer1) {
@@ -86,8 +91,8 @@ class $modify(FWCPlayLayer, PlayLayer) {
         root->setAnchorPoint({0.f, 0.5f});
 
         auto winSize = CCDirector::get()->getWinSize();
-        float rowH = 32.f * scale;                      // sorköz
-        float colX = 175.f * scale;                     // számok oszlopa
+        float rowH = 32.f * scale;   // sorköz
+        float colX = 175.f * scale;  // számok oszlopa
 
         for (size_t i = 0; i < WINDOWS.size(); i++) {
             float y = (WINDOWS.size() - 1 - i) * rowH;
