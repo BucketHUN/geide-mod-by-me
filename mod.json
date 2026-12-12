@@ -3,12 +3,19 @@
 	"gd": {
 		"win": "2.2091"
 	},
-	"id": "yourname.frame-window-counter",
+	"id": "blintoos.frame-window-counter",
 	"name": "Frame Window Counter",
 	"version": "v1.0.0",
-	"developer": "yourname",
+	"developer": "blintoos",
 	"description": "Shows how many of your clicks fell into each frame-gap window (1, 2, 3, 4, 5-6, 7-8, 9-10).",
 	"settings": {
+		"side": {
+			"type": "string",
+			"name": "Side",
+			"description": "Which side of the screen the counter is shown on.",
+			"default": "Left",
+			"one-of": ["Left", "Right"]
+		},
 		"reset-on-death": {
 			"type": "bool",
 			"name": "Reset on Death / Restart",
